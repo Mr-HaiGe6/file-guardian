@@ -1,0 +1,19 @@
+<Sysmon schemaversion="4.90">
+  <!-- FileGuardian 用的最小配置：
+       只过滤掉明显嘈杂的自身数据目录，其余文件创建/删除全部记录。
+       进程创建(事件1)、修改创建时间(事件2) 使用 Sysmon 默认行为，无需显式配置。
+       删除使用 FileDeleteDetected（事件 26）：只记录「谁删了哪个路径」，不会把被删文件
+       内容归档保存；不要改成 FileDelete（事件 23），后者会在受保护的 Sysmon 归档目录里
+       额外留存一份被删文件内容。 -->
+  <EventFiltering>
+    <RuleGroup name="fileguardian" groupRelation="or">
+      <FileCreate onmatch="exclude">
+        <TargetFilename condition="contains">\file-guardian\data\</TargetFilename>
+        <TargetFilename condition="begin with">C:\Windows\WinSxS\</TargetFilename>
+      </FileCreate>
+      <FileDeleteDetected onmatch="exclude">
+        <TargetFilename condition="contains">\file-guardian\data\</TargetFilename>
+      </FileDeleteDetected>
+    </RuleGroup>
+  </EventFiltering>
+</Sysmon>
