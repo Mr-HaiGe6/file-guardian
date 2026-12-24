@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>文件哨兵 FileGuardian</title>
+<!--SNAPSHOT-->
+<style>
+:root{
+  --bg:#f3f5f7; --panel:#ffffff; --line:#e3e7ec; --line-soft:#eef1f4;
+  --text:#1b2430; --muted:#66727f; --faint:#8b95a1;
+  --accent:#0e7490; --accent-soft:#e0f2f7;
+  --blue:#1d4ed8; --blue-soft:#e5edff;
+  --amber:#a15c07; --amber-soft:#fdf1d8;
+  --red:#b9382b; --red-soft:#fde8e4;
+  --green:#1c7a45; --green-soft:#e2f4e9;
+  --gray:#4b5563; --gray-soft:#eceff3;
+  --mono:"Cascadia Mono","Consolas","SFMono-Regular",monospace;
+  --sans:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.55}
+button{font-family:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 22px}
+header.top{background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.top-in{display:flex;align-items:center;gap:18px;padding:14px 0;flex-wrap:wrap}
+.brand{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;min-width:260px;flex:1}
+.brand h1{font-size:19px;margin:0;letter-spacing:.5px;font-weight:700;white-space:nowrap}
+.brand .en{color:var(--faint);font-size:12px;letter-spacing:.8px;text-transform:uppercase}
+.brand .sub{flex-basis:100%;color:var(--muted);font-size:12px;line-height:1.35}
+.top-status{display:flex;gap:8px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;background:var(--gray-soft);color:var(--gray);font-size:12px;white-space:nowrap}
+.pill .dot{width:7px;height:7px;border-radius:50%;background:var(--faint)}
+.pill.ok{background:var(--green-soft);color:var(--green)}
+.pill.ok .dot{background:var(--green)}
+.pill.warn{background:var(--amber-soft);color:var(--amber)}
+.pill.warn .dot{background:var(--amber)}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:8px;padding:6px 13px;font-size:13px;cursor:pointer;transition:all .12s}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{background:#0b5f78}
+.btn:disabled{opacity:.5;cursor:default}
+nav.tabs{background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:63px;z-index:19}
+.tabs-in{display:flex;gap:2px;overflow-x:auto}
+.tab{border:0;background:none;padding:11px 15px 9px;font-size:14px;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+.tab:hover{color:var(--text)}
+.tab.on{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+main{padding:22px 0 60px;min-height:60vh}
+h2.sec{font-size:16px;margin:0 0 4px;font-weight:700}
+p.lead{color:var(--muted);margin:0 0 16px;font-size:13px;max-width:900px}
+.grid{display:grid;gap:14px}
+.g4{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.stat .k{color:var(--muted);font-size:12px}
+.stat .v{font-size:24px;font-weight:700;margin-top:2px;letter-spacing:-.2px}
+.stat .s{color:var(--faint);font-size:12px;margin-top:2px}
+.bar{height:7px;border-radius:4px;background:var(--line-soft);overflow:hidden;margin-top:8px}
+.bar > i{display:block;height:100%;background:var(--accent);border-radius:4px}
+.bar.red > i{background:var(--red)}
+.bar.amber > i{background:#d9972b}
+.bar.blue > i{background:var(--blue)}
+.bar.gray > i{background:#9aa5b1}
+.drive{display:grid;grid-template-columns:52px 1fr auto;gap:12px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line-soft)}
+.drive:last-child{border-bottom:0}
+.drive .ltr{font-family:var(--mono);font-weight:700;font-size:15px}
+.drive .meta{color:var(--muted);font-size:12px;white-space:nowrap}
+.two-col{display:grid;grid-template-columns:1.05fr .95fr;gap:14px;align-items:start}
+@media(max-width:900px){.two-col{grid-template-columns:1fr}}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--line-soft);font-size:13px}
+.kv:last-child{border-bottom:0}
+.kv .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kv .num{font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap}
+.kv .mini{height:4px;border-radius:2px;background:var(--line-soft);margin-top:4px;overflow:hidden}
+.kv .mini i{display:block;height:100%;background:var(--accent);opacity:.75}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;line-height:1.6;white-space:nowrap;vertical-align:middle}
+.b-blue{background:var(--blue-soft);color:var(--blue)}
+.b-amber{background:var(--amber-soft);color:var(--amber)}
+.b-red{background:var(--red-soft);color:var(--red)}
+.b-green{background:var(--green-soft);color:var(--green)}
+.b-gray{background:var(--gray-soft);color:var(--gray)}
+.note-box{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:11px 14px;font-size:13px;color:#33404d;margin:14px 0}
+.note-box.warn{border-left-color:#d9972b}
+.note-box b{color:var(--text)}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 14px}
+.toolbar input[type=text],.toolbar select{border:1px solid var(--line);border-radius:8px;padding:6px 11px;font-size:13px;background:var(--panel);color:var(--text);font-family:inherit}
+.toolbar input[type=text]{min-width:230px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
+.seg button{border:0;background:none;padding:6px 12px;font-size:13px;cursor:pointer;color:var(--muted);border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.item{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:13px 16px;margin-bottom:10px}
+.item .head{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.item .title{font-weight:600;font-size:14px}
+.item .path{font-family:var(--mono);font-size:12px;color:#3f4c5a;word-break:break-all;margin-top:2px}
+.item .facts{color:var(--muted);font-size:12.5px;margin-top:6px;display:flex;gap:14px;flex-wrap:wrap}
+.item .why{color:#41505f;font-size:13px;margin-top:8px;background:#f8fafb;border:1px solid var(--line-soft);border-radius:7px;padding:8px 11px}
+.item .why .adv{color:var(--accent);margin-top:3px}
+.item .acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.item .size{font-family:var(--mono);font-size:15px;font-weight:700;margin-left:auto;white-space:nowrap}
+.dec{display:inline-flex;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.dec-btn{border:0;border-right:1px solid var(--line);background:var(--panel);padding:4px 11px;font-size:12.5px;cursor:pointer;color:var(--muted)}
+.dec-btn:last-child{border-right:0}
+.dec-btn:hover{background:var(--gray-soft)}
+.dec-btn.on.keep{background:var(--green-soft);color:var(--green);font-weight:700}
+.dec-btn.on.delete{background:var(--red-soft);color:var(--red);font-weight:700}
+.dec-btn.on.review{background:var(--amber-soft);color:var(--amber);font-weight:700}
+.note-in{border:1px solid var(--line);border-radius:7px;padding:4px 9px;font-size:12.5px;font-family:inherit;min-width:200px;flex:1;max-width:420px;color:var(--text);background:#fbfcfd}
+table.tb{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:13px}
+.tb th{text-align:left;font-weight:600;color:var(--muted);font-size:12px;padding:9px 11px;background:#f8f9fb;border-bottom:1px solid var(--line);white-space:nowrap}
+.tb td{padding:8px 11px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+.tb tr:last-child td{border-bottom:0}
+.tb tr.rowlink{cursor:pointer}
+.tb tr.rowlink:hover td{background:#f7fafb}
+.mono{font-family:var(--mono);font-size:12px;word-break:break-all}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.right{text-align:right}
+.nowrap{white-space:nowrap}
+.crumb{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-family:var(--mono);font-size:12.5px;margin-bottom:12px}
+.crumb button{border:0;background:var(--accent-soft);color:var(--accent);border-radius:6px;padding:3px 8px;cursor:pointer;font-family:var(--mono);font-size:12px}
+.crumb .sep{color:var(--faint)}
+.crumb .cur{color:var(--text);font-weight:600}
+.empty{background:var(--panel);border:1px dashed var(--line);border-radius:12px;padding:34px 20px;text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--text);font-size:15px;margin-bottom:4px}
+.hero{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:28px 28px 24px}
+.hero h1{margin:0 0 6px;font-size:22px}
+.hero p{color:var(--muted);margin:0 0 16px;max-width:720px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}
+.step{border:1px solid var(--line-soft);border-radius:10px;padding:12px 14px;background:#fafbfc}
+.step .n{font-family:var(--mono);color:var(--accent);font-weight:700;font-size:12px}
+.step b{display:block;margin:3px 0}
+.step span{color:var(--muted);font-size:12.5px}
+.foot-total{display:flex;gap:20px;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px 16px;margin-bottom:14px;font-size:13px}
+.foot-total b{font-family:var(--mono)}
+.src{display:flex;flex-direction:column;gap:3px}
+.src a{color:var(--accent);word-break:break-all;font-size:12px}
+.conf{display:inline-block;padding:1px 8px;border-radius:6px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.conf.c-确认{background:var(--green-soft);color:var(--green)}
+.conf.c-高{background:var(--blue-soft);color:var(--blue)}
+.conf.c-推测{background:var(--amber-soft);color:var(--amber)}
+.conf.c-未知{background:var(--gray-soft);color:var(--gray)}
+.chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
+.chip{background:var(--gray-soft);border-radius:6px;padding:1px 7px;font-size:11.5px;font-family:var(--mono);color:#3f4c5a}
+details.ev-detail{margin-top:6px}
+details.ev-detail summary{cursor:pointer;color:var(--accent);font-size:12px;outline:none}
+details.ev-detail pre{background:#f7f9fb;border:1px solid var(--line-soft);border-radius:7px;padding:9px 11px;font-family:var(--mono);font-size:11.5px;white-space:pre-wrap;word-break:break-all;margin:7px 0 0;max-height:260px;overflow:auto}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#1f2937;color:#fff;padding:9px 18px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:99}
+#toast.show{opacity:1}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+code.cmd{font-family:var(--mono);background:#eef2f5;border-radius:5px;padding:1px 6px;font-size:12px}
+.dupg{padding:14px 16px;margin-top:10px}
+.duphead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.dupname{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:14px}
+.duppaths{margin-top:9px;border-top:1px solid var(--line);padding-top:8px;display:flex;flex-direction:column;gap:4px}
+.duppath{display:flex;gap:8px;align-items:flex-start;word-break:break-all;line-height:1.55}
+.duppath>span:first-child{min-width:22px;text-align:right;flex:none}
+.duppath>span:last-child{flex:1;min-width:0}
+.btn.small{padding:3px 10px;font-size:12px}
+.pager{display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;margin-top:16px}
+.pager .btn.small{padding:4px 10px;min-width:32px}
+.pager .dots{padding:0 2px;color:var(--muted)}
+.switch{position:relative;display:inline-block;width:38px;height:21px;flex:none;vertical-align:middle}
+.switch input{opacity:0;width:0;height:0;position:absolute}
+.switch .slider{position:absolute;left:0;top:0;right:0;bottom:0;background:#cbd5e1;border-radius:21px;transition:.15s;cursor:pointer}
+.switch .slider:before{content:"";position:absolute;width:15px;height:15px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.15s;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.switch input:checked + .slider{background:var(--accent)}
+.switch input:checked + .slider:before{transform:translateX(17px)}
+.switch input:disabled + .slider{opacity:.5;cursor:default}
+.watchbar{display:flex;gap:11px;align-items:flex-start;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px 14px;margin-bottom:12px}
+.watchbar .txt{flex:1;min-width:260px;line-height:1.55}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <div class="brand">
+      <h1>文件哨兵</h1><span class="en">FileGuardian</span>
+      <div class="sub">磁盘里有什么 · 谁放进去的 · 由你来定夺</div>
+    </div>
+    <div class="top-status" id="topStatus"></div>
+  </div>
+</header>
+<nav class="tabs"><div class="wrap tabs-in" id="tabs"></div></nav>
+<main><div class="wrap" id="view"></div></main>
+<div id="toast"></div>
+
+<script>
+/* ============================================================ helpers */
+const SNAP = window.__SNAPSHOT__ || null;   // present in static report.html (read-only)
+const S = { tab:'overview', overview:null, cleanup:null, events:null, apps:null, procs:null, dups:null,
+            tree:{parent:'', stack:[]}, filter:{unknown:'all', regen:'all', evAction:'', evQ:''},
+            dupSort:'wasted', dupOrder:'desc', dupQ:'', dupMin:'1', dupLimit:200, dupPolling:null,
+            dupView:'paged', dupPage:1,
+            items:new Map(), polling:null, scanning:false };
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function fmtBytes(n){
+  if (n == null) return '—';
+  if (n < 1024) return n + ' B';
+  const u = ['KB','MB','GB','TB']; let v = n, i = -1;
+  do { v /= 1024; i++; } while (v >= 1024 && i < u.length - 1);
+  return v.toFixed(v >= 100 ? 0 : v >= 10 ? 1 : 2) + ' ' + u[i];
+}
+function pad(x){ return String(x).padStart(2,'0'); }
+function fmtTime(ts){ if (!ts) return '—'; const d = new Date(ts*1000);
+  return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes()); }
+function fmtDate(ts){ if (!ts) return '—'; const d = new Date(ts*1000);
+  return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+function num(n){ return (n == null ? 0 : n).toLocaleString('zh-CN'); }
+function basename(p){ const i = Math.max(p.lastIndexOf('\\'), p.lastIndexOf('/')); return i >= 0 ? p.slice(i+1) : p; }
+function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove('show'), 2400); }
+
+async function getJSON(url){
+  if (SNAP){
+    if (url.startsWith('/api/overview')) return SNAP.overview;
+    if (url.startsWith('/api/children')){
+      const q = new URLSearchParams(url.split('?')[1] || ''); const p = q.get('parent') || '';
+      if (p === '') return SNAP['children:'];
+      return {parent:p, items:[], offline:true};
+    }
+    if (url.startsWith('/api/cleanup')) return SNAP.cleanup;
+    if (url.startsWith('/api/events')) return SNAP.events;
+    if (url.startsWith('/api/apps')) return SNAP.apps;
+    if (url.startsWith('/api/duplicates')){
+      const q = new URLSearchParams(url.split('?')[1] || '');
+      const full = SNAP.duplicates || {};
+      const all = full.items || [];
+      const lim = parseInt(q.get('limit') || '200', 10) || 200;
+      const off = parseInt(q.get('offset') || '0', 10) || 0;
+      return Object.assign({}, full, {items: all.slice(off, off + lim), total: full.total != null ? full.total : all.length,
+        limit: lim, offset: off, offline: true});
+    }
+    if (url.startsWith('/api/processes')) return {items:[], ts:0, offline:true};
+  }
+  const r = await fetch(url, {cache:'no-store'});
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+async function postJSON(url, body){
+  if (SNAP) { toast('静态报告是只读快照；运行 guardian.py serve 才能打标记'); return {ok:false, offline:true}; }
+  const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  return r.json();
+}
+
+/* ============================================================ labels */
+const STANCE = {
+  regen:  {cls:'b-blue',  text:'可再生缓存'},
+  caution:{cls:'b-amber', text:'你的数据 / 程序数据'},
+  keep:   {cls:'b-gray',  text:'系统 / 程序核心'},
+  explain:{cls:'b-gray',  text:'说明'}
+};
+const DEC = {
+  keep:  {cls:'b-green', text:'已标：保留'},
+  delete:{cls:'b-red',   text:'已标：可删'},
+  review:{cls:'b-amber', text:'已标：待定'}
+};
+const ACT = {
+  created:      {cls:'b-green', t:'+ 创建'},
+  modified:     {cls:'b-blue',  t:'~ 修改'},
+  ctime_changed:{cls:'b-amber', t:'T 改创建时间'},
+  deleted:      {cls:'b-red',   t:'- 删除'},
+  renamed:      {cls:'b-amber', t:'R 重命名'},
+  renamed_from: {cls:'b-gray',  t:'R 原路径'},
+  renamed_to:   {cls:'b-gray',  t:'R 新路径'}
+};
+
+function decHTML(path, verdict, note){
+  const b = (v, t) => `<button class="dec-btn ${verdict===v?'on '+v:''}" data-dec="${v}" data-path="${esc(path)}">${t}</button>`;
+  return `<div class="dec">${b('keep','保留')}${b('delete','可删')}${b('review','待定')}</div>
+    <input class="note-in" data-note="${esc(path)}" placeholder="备注：为什么留 / 为什么删（只有你知道）" value="${esc(note||'')}">`;
+}
+function stanceTag(stance){ const s = STANCE[stance]; return s ? `<span class="tag ${s.cls}">${s.text}</span>` : ''; }
+function decTag(v){ const d = DEC[v]; return d ? `<span class="tag ${d.cls}">${d.text}</span>` : ''; }
+function remember(path, obj){ S.items.set(path, obj); }
+
+/* ============================================================ chrome: status + tabs */
+const TABS = [
+  ['overview','总览'], ['unknown','待你定夺'], ['regen','清理候选'], ['map','空间地图'],
+  ['events','文件动态'], ['dup','重复文件'], ['apps','应用'], ['procs','进程']
+];
+function renderTabs(){
+  $('tabs').innerHTML = TABS.map(([k,t]) => `<button class="tab ${S.tab===k?'on':''}" data-tab="${k}">${t}</button>`).join('');
+}
+function renderStatus(){
+  const o = S.overview; if (!o) return;
+  const w = o.watch || {};
+  const parts = [];
+  if (SNAP) parts.push(`<span class="pill warn"><span class="dot"></span>静态报告（只读）</span>`);
+  parts.push(w.running
+    ? (w.healthy === false
+      ? `<span class="pill warn" title="部分监听目录不可读或有事件缺口，详见「文件动态」页"><span class="dot"></span>实时记录降级 · 查看文件动态</span>`
+      : `<span class="pill ok"><span class="dot"></span>实时记录中 · PID ${w.pid}</span>`)
+    : (w.enabled === false
+      ? `<span class="pill warn"><span class="dot"></span>实时记录已关闭</span>`
+      : `<span class="pill warn"><span class="dot"></span>实时记录未运行</span>`));
+  if (o.scanned) parts.push(`<span class="pill"><span class="dot"></span>上次扫描 ${fmtTime(o.scan.finished)}</span>`);
+  else parts.push(`<span class="pill warn"><span class="dot"></span>尚未扫描</span>`);
+  const scanning = o.scan_running || S.scanning;
+  parts.push(`<button class="btn primary" id="btnScan" ${SNAP?'disabled':''}>${scanning?'<span class="spin"></span>扫描中…':'重新扫描'}</button>`);
+  $('topStatus').innerHTML = parts.join('');
+}
+
+async function refreshOverview(){
+  S.overview = await getJSON('/api/overview');
+  renderStatus();
+}
+function startScanPolling(){
+  if (SNAP) return;
+  clearInterval(S.polling);
+  S.polling = setInterval(async () => {
+    try {
+      const o = await getJSON('/api/overview'); S.overview = o;
+      if (!o.scan_running && S.scanning){
+        S.scanning = false; clearInterval(S.polling);
+        S.cleanup = null; S.tree = {parent:'', stack:[]};
+        renderStatus(); toast('扫描完成'); switchTab(S.tab);
+      } else { S.scanning = !!o.scan_running; renderStatus(); }
+    } catch(e){}
+  }, 2000);
+}
+
+/* ============================================================ tab: overview */
+async function viewOverview(){
+  const o = S.overview;
+  if (!o.scanned){
+    $('view').innerHTML = `<div class="hero">
+      <h1>先给磁盘拍一张“有来龙去脉”的清单</h1>
+      <p>文件哨兵不会替你删任何东西。它把磁盘讲清楚：每个盘、每个目录占了多少空间；实时记录之后文件的新建 / 修改 / 删除以及能拿到证据的操作者；按内容哈希找出全盘重复文件并列出每一份所在的路径——最后删不删，由你决定。</p>
+      <button class="btn primary" id="heroScan" ${SNAP?'disabled':''}>开始扫描（全部固定磁盘）</button>
+      <div class="steps">
+        <div class="step"><div class="n">STEP 1</div><b>清单扫描</b><span>列出每个磁盘的目录树、大小、文件数、创建/修改时间，并解释目录属于什么程序。</span></div>
+        <div class="step"><div class="n">STEP 2</div><b>后台记录</b><span>常驻后台，记录之后每一次创建/修改/删除/重命名；装了 Sysmon 时给出进程级确认归因。</span></div>
+        <div class="step"><div class="n">STEP 3</div><b>重复文件 · 由你定夺</b><span>按内容哈希找出重复文件并列出所有路径（可按大小、文件名排序）；对看不懂的目录逐个标记保留 / 可删 / 待定，最后导出你自己的待删清单。</span></div>
+      </div>
+    </div>`;
+    return;
+  }
+  const sc = o.scan, w = o.watch || {};
+  const badHealth = (w.health || []).filter(h => h && h.state && h.state !== 'ok' && h.state !== 'starting');
+  const healthLine = badHealth.map(h => `${esc(h.root || '')}：${esc(h.error || h.state)}`).join('；') || '部分监听目录状态异常';
+  const driveSum = (o.drives||[]).reduce((a,d)=>({t:a.t+d.total,u:a.u+d.used}),{t:0,u:0});
+  const dec = o.decisions || {};
+  const conf = o.events_by_confidence || {};
+  const top = o.top_rules || [];
+  const maxRule = Math.max(1, ...top.map(r=>r.bytes));
+  const html = `
+    ${!w.running ? `<div class="note-box warn"><b>实时记录${w.enabled===false?'已关闭':'未运行'}。</b> 现在扫描只能看到“已经存在的东西”——旧文件是谁创建的，系统没有留下记录。${w.enabled===false ? '你已在「文件动态」页关闭实时监听，需要时到那里把开关打开即可。' : '正常用 <code class="cmd">python guardian.py serve</code> 启动面板时会自动带起实时记录（默认开启）；如果刚启动还没自动开始，到「文件动态」页查看开关状态。'}</div>` : ''}
+    ${w.running && w.healthy === false ? `<div class="note-box warn"><b>实时记录部分异常：</b>${healthLine}${w.gap_count ? `。累计已记录 ${num(w.gap_count)} 次事件缺口，补扫只能恢复当前状态，无法恢复丢失期间的进程归因` : ''}。详见「文件动态」页。</div>` : ''}
+    <div class="grid g4">
+      <div class="card stat"><div class="k">磁盘占用（固定磁盘）</div><div class="v">${fmtBytes(driveSum.u)} <span style="font-size:13px;font-weight:400;color:var(--muted)">/ ${fmtBytes(driveSum.t)}</span></div>
+        <div class="bar"><i style="width:${driveSum.t?Math.round(driveSum.u/driveSum.t*100):0}%"></i></div><div class="s">剩余 ${fmtBytes(driveSum.t-driveSum.u)}</div></div>
+      <div class="card stat"><div class="k">入库文件 / 目录</div><div class="v">${num(sc.files)} <span style="font-size:13px;font-weight:400;color:var(--muted)">个文件</span></div>
+        <div class="s">${num(sc.dirs)} 个目录 · ${fmtBytes(sc.bytes)} · 用时 ${sc.duration ? sc.duration.toFixed(1)+'s' : '—'}</div></div>
+      <div class="card stat"><div class="k">实时事件记录</div><div class="v">${num(o.events)} <span style="font-size:13px;font-weight:400;color:var(--muted)">条</span></div>
+        <div class="s">确认 ${num(conf['确认']||0)} · 高 ${num(conf['高']||0)} · 推测 ${num(conf['推测']||0)} · 未知 ${num(conf['未知']||0)}</div></div>
+      <div class="card stat"><div class="k">你的标记</div><div class="v">${num((dec.delete||0)+(dec.keep||0)+(dec.review||0))} <span style="font-size:13px;font-weight:400;color:var(--muted)">项</span></div>
+        <div class="s">保留 ${num(dec.keep||0)} · 可删 ${num(dec.delete||0)} · 待定 ${num(dec.review||0)}</div></div>
+    </div>
+
+    <div class="two-col" style="margin-top:14px">
+      <div class="card">
+        <h2 class="sec">磁盘</h2>
+        ${(o.drives||[]).map(d => { const pct = d.total?Math.round(d.used/d.total*100):0;
+          return `<div class="drive"><div class="ltr">${esc(d.drive)}</div>
+            <div><div class="bar ${pct>90?'red':pct>75?'amber':''}"><i style="width:${pct}%"></i></div></div>
+            <div class="meta">已用 ${fmtBytes(d.used)} / ${fmtBytes(d.total)} · ${pct}%</div></div>`; }).join('')}
+        <div class="small muted" style="margin-top:10px">扫描范围：${(sc.roots||[]).map(esc).join('、')}</div>
+      </div>
+      <div class="card">
+        <h2 class="sec">空间都去哪了 · 按目录归属</h2>
+        <div class="small muted" style="margin-bottom:6px">这几类目录加起来最多（同一类只算最上层目录）</div>
+        ${top.map(r => `<div class="kv"><div style="flex:1;min-width:0">
+            <div class="name">${esc(r.title)} <span class="tag ${STANCE[r.stance]?STANCE[r.stance].cls:'b-gray'}" style="margin-left:4px">${STANCE[r.stance]?STANCE[r.stance].text:''}</span></div>
+            <div class="mini"><i style="width:${Math.max(2,Math.round(r.bytes/maxRule*100))}%"></i></div>
+          </div><div class="num">${fmtBytes(r.bytes)}</div></div>`).join('') || '<div class="muted small">暂无数据</div>'}
+      </div>
+    </div>
+
+    <div class="note-box">
+      <b>怎么理解“谁创建的”：</b> 扫描之前就存在的旧文件，Windows 一般不记录创建者，工具不会瞎猜。
+      实时记录启动之后，新文件会带上：Sysmon 精确匹配到的进程（<b>确认</b>，需管理员安装 Sysmon）、文件自带的 NTFS 下载标记（<b>高</b>）、或事件前后新启动的进程（<b>推测</b>），并记录当时的窗口进程。手动新建的文件同样会被记录。
+      <b>重复文件：</b> 在「重复文件」页按内容哈希分析全盘（可设最小大小），列出每一组重复文件的所有路径，支持按大小、文件名排序——工具只列出，不删除。
+      <b>只有你能决定删不删</b>：在「待你定夺」和「清理候选」里逐个标记，标记结果只存在本机。
+    </div>`;
+  $('view').innerHTML = html;
+}
+
+/* ============================================================ tab: decision items */
+function itemCard(it){
+  remember(it.path, it);
+  const isRegen = it.aspect === 'regen';
+  const facts = [];
+  facts.push(`<span>${num(it.files)} 个文件</span>`);
+  if (it.oldest) facts.push(`<span>最早创建 ${fmtDate(it.oldest)}</span>`);
+  if (it.newest) facts.push(`<span>最近修改 ${fmtDate(it.newest)}</span>`);
+  if (it.rule) facts.push(`<span>归类：${esc(it.title)}</span>`);
+  let why = '';
+  if (isRegen){
+    why = `<div class="why"><b>它是啥：</b>${esc(it.what)}<div class="adv"><b>常见做法：</b>${esc(it.advice)}</div></div>`;
+  } else {
+    why = `<div class="why"><b>工具不认识这个目录</b>（没有匹配到已知系统目录或软件）：可能是你自己的项目/资料、绿色软件、解压出来的东西、或者某个已卸载程序留下的。
+      ${it.note ? '' : '<div class="adv">想一想它是什么、还有没有用，再决定。</div>'}</div>`;
+  }
+  return `<div class="item" data-item="${esc(it.path)}">
+    <div class="head">
+      <div style="flex:1;min-width:220px">
+        <div class="title">${isRegen ? esc(it.title) : esc(basename(it.path))} ${stanceTag(isRegen ? 'regen' : '')} ${decTag(it.decision)}</div>
+        <div class="path">${esc(it.path)}</div>
+      </div>
+      <div class="size">${fmtBytes(it.bytes)}</div>
+    </div>
+    <div class="facts">${facts.join('')}</div>
+    ${why}
+    <div class="acts">${decHTML(it.path, it.decision, it.note)}</div>
+  </div>`;
+}
+
+function filterList(list, mode){ return list.filter(x => mode === 'all' || (mode === 'none' ? !x.decision : x.decision === mode)); }
+
+function viewUnknown(){
+  const c = S.cleanup; if (!c) return '<div class="muted">加载中…</div>';
+  const all = c.unknown || [];
+  const list = filterList(all, S.filter.unknown);
+  const total = all.reduce((a,x)=>a+x.bytes,0);
+  const del = all.filter(x=>x.decision==='delete').reduce((a,x)=>a+x.bytes,0);
+  const seg = [['all','全部'],['none','未标记'],['review','待定'],['delete','可删'],['keep','保留']]
+    .map(([k,t]) => `<button class="${S.filter.unknown===k?'on':''}" data-filter="unknown:${k}">${t}</button>`).join('');
+  let body;
+  if (!all.length) body = `<div class="empty"><b>没有需要你定夺的目录</b>体积超过 ${c.min_unknown_mb} MB 且工具不认识的目录为空。可以到「空间地图」逐层点开看看。</div>`;
+  else if (!list.length) body = `<div class="empty"><b>这个筛选下没有内容</b></div>`;
+  else body = list.map(itemCard).join('');
+  return `<h2 class="sec">待你定夺</h2>
+    <p class="lead">这些目录<b>体积不小，但工具的知识库不认识它们</b>——可能正是你忘了何时留下来的东西。下面只有客观事实（大小、文件数、最早创建时间、最近修改时间）和下载标记；该不该删只有你知道。标记为「可删」不会真的删除，只会进入导出清单。</p>
+    <div class="foot-total"><span>共 <b>${all.length}</b> 个 / <b>${fmtBytes(total)}</b></span><span>已标可删 <b>${fmtBytes(del)}</b></span><span class="muted">阈值：≥ ${c.min_unknown_mb} MB 且父子目录不重复列出</span></div>
+    <div class="toolbar"><div class="seg">${seg}</div>
+      <a class="btn" href="/api/export/delete-list" target="_blank" ${SNAP?'style="pointer-events:none;opacity:.5"':''}>导出「可删」清单</a></div>
+    ${body}`;
+}
+
+function viewRegen(){
+  const c = S.cleanup; if (!c) return '<div class="muted">加载中…</div>';
+  const all = c.regen || [];
+  const list = filterList(all, S.filter.regen);
+  const total = all.reduce((a,x)=>a+x.bytes,0);
+  const del = all.filter(x=>x.decision==='delete').reduce((a,x)=>a+x.bytes,0);
+  const seg = [['all','全部'],['none','未标记'],['review','待定'],['delete','可删'],['keep','保留']]
+    .map(([k,t]) => `<button class="${S.filter.regen===k?'on':''}" data-filter="regen:${k}">${t}</button>`).join('');
+  let body;
+  if (!all.length) body = `<div class="empty"><b>没有发现体积较大的可再生缓存</b>缓存目录通常小于 ${c.min_regen_mb} MB。</div>`;
+  else if (!list.length) body = `<div class="empty"><b>这个筛选下没有内容</b></div>`;
+  else body = list.map(itemCard).join('');
+  return `<h2 class="sec">清理候选（可再生缓存）</h2>
+    <p class="lead">这些目录被识别为<b>临时文件、缓存、日志</b>：删掉后对应程序通常会自动重建（首次会变慢，或需要重新下载依赖）。这是经验判断，不是“必须删”——尤其注意正在运行的程序占用时会删不掉，以及「pnpm / yarn 缓存」删除后已有项目需要重新安装依赖。</p>
+    <div class="foot-total"><span>共 <b>${all.length}</b> 个 / <b>${fmtBytes(total)}</b></span><span>已标可删 <b>${fmtBytes(del)}</b></span><span class="muted">阈值：≥ ${c.min_regen_mb} MB</span></div>
+    <div class="toolbar"><div class="seg">${seg}</div>
+      <a class="btn" href="/api/export/delete-list" target="_blank" ${SNAP?'style="pointer-events:none;opacity:.5"':''}>导出「可删」清单</a></div>
+    ${body}`;
+}
+
+/* ============================================================ tab: map */
+async function loadTree(parent){
+  const r = await getJSON('/api/children?parent=' + encodeURIComponent(parent || ''));
+  S.tree.data = r;
+}
+function viewMap(){
+  const d = S.tree.data;
+  if (!d) return '<div class="muted">加载中…</div>';
+  const items = d.items || [];
+  const maxB = Math.max(1, ...items.map(x => x.bytes));
+  const parent = d.parent || '';
+  // breadcrumb from path string (split at backslash, keep drive root "d:")
+  const crumbs = [];
+  if (parent){
+    const parts = parent.split('\\').filter(x => x !== '');
+    let acc = '';
+    parts.forEach((p, i) => { acc = i === 0 ? p + '\\' : acc + '\\' + p; crumbs.push({label:p, path:acc}); });
+  }
+  let crumbHTML = `<button data-goto="">全部磁盘</button>`;
+  crumbs.forEach((c,i) => { crumbHTML += `<span class="sep">›</span>` + (i === crumbs.length-1 ? `<span class="cur">${esc(c.label)}</span>` : `<button data-goto="${esc(c.path)}">${esc(c.label)}</button>`); });
+  let rows = '';
+  if (d.offline && parent) {
+    rows = `<div class="empty"><b>静态报告只包含最上层列表</b>运行 guardian.py serve 后可逐层下钻。</div>`;
+  } else if (!items.length){
+    rows = `<div class="empty"><b>空目录</b>这里没有子目录。</div>`;
+  } else {
+    rows = `<table class="tb"><thead><tr><th>目录</th><th class="right">大小</th><th class="right">文件数</th><th>说明（它是啥 / 归谁）</th><th>状态</th></tr></thead><tbody>` +
+      items.map(x => {
+        remember(x.path, x);
+        const b = STANCE[x.stance];
+        return `<tr class="rowlink" data-enter="${esc(x.path)}">
+          <td style="min-width:240px"><div style="display:flex;gap:8px;align-items:center">
+            <span style="flex:1;min-width:0"><span class="mono" style="font-weight:600">${esc(basename(x.path) || x.path)}</span>
+            <div class="bar" style="height:4px;margin-top:5px"><i style="width:${Math.max(2,Math.round(x.bytes/maxB*100))}%"></i></div></span></div>
+            ${x.title ? `<span class="small muted">${esc(x.title)}</span>` : ''}</td>
+          <td class="right mono nowrap" style="font-weight:600">${fmtBytes(x.bytes)}</td>
+          <td class="right mono">${num(x.files)}</td>
+          <td class="small" style="max-width:360px">${x.what ? esc(x.what) : '<span class="muted">工具不认识这个目录</span>'} ${b?`<span class="tag ${b.cls}">${b.text}</span>`:''}</td>
+          <td>${decTag(x.decision) || '<span class="muted small">未标记</span>'}</td>
+        </tr>`;
+      }).join('') + `</tbody></table>`;
+  }
+  return `<h2 class="sec">空间地图</h2>
+    <p class="lead">从磁盘根一路点进去，每一层按占用从大到小排列，并标出这个目录属于什么、是谁产生的。点击一行进入下一层。</p>
+    <div class="crumb">${crumbHTML}</div>${rows}`;
+}
+
+/* ============================================================ tab: events */
+async function loadEvents(){
+  const q = encodeURIComponent(S.filter.evQ || '');
+  const a = encodeURIComponent(S.filter.evAction || '');
+  S.events = await getJSON(`/api/events?limit=400&q=${q}&action=${a}`);
+}
+function viewEvents(){
+  const d = S.events; if (!d) return '<div class="muted">加载中…</div>';
+  const items = d.items || [];
+  const seg = [['','全部动作'],['created','创建'],['modified','修改'],['ctime_changed','改创建时间'],['deleted','删除'],['renamed','重命名']]
+    .map(([k,t]) => `<button class="${S.filter.evAction===k?'on':''}" data-filter="evAction:${k}">${t}</button>`).join('');
+  let body;
+  if (!items.length) body = `<div class="empty"><b>还没有事件记录</b>确认上方的「实时监听」开关是开启状态（默认随面板启动）；开启之后的新建、修改、删除、重命名都会记在这里，并尽量查明是哪个进程干的。</div>`;
+  else body = `<table class="tb"><thead><tr><th style="width:120px">时间</th><th style="width:86px">动作</th><th>路径 / 归因</th><th class="right" style="width:90px">大小</th></tr></thead><tbody>` +
+    items.map(ev => {
+      const a = ACT[ev.action] || {cls:'b-gray', t:ev.action};
+      const conf = ev.confidence ? `<span class="conf c-${esc(ev.confidence)}">${esc(ev.confidence)}</span>` : '';
+      const titleOf = c => c.cmdline ? `${c.exe || ''}\n${c.cmdline}` : (c.exe || '');
+      const cands = (ev.candidates || []).map(c => `<span class="chip" title="${esc(titleOf(c))}">${esc(c.name)} · pid ${c.pid}</span>`).join('');
+      const fg = ev.foreground ? `<span class="chip" title="${esc(ev.foreground.exe)}">前台：${esc(ev.foreground.name)}</span>` : '';
+      const cmdLine = ((ev.candidates || []).find(c => c.cmdline) || {}).cmdline || '';
+      const cmdHtml = cmdLine ? `<div class="small mono muted" style="margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%" title="${esc(cmdLine)}">命令行: ${esc(cmdLine)}</div>` : '';
+      const detail = ev.detail || {};
+      let det = '';
+      if (conf || ev.source || cands || fg){
+        det = `<div class="small" style="margin-top:4px">${conf} <span class="muted">${esc(ev.source||'')}</span></div>
+          ${(cands||fg) ? `<div class="chips">${cands}${fg}</div>` : ''}${cmdHtml}`;
+      } else if (ev.action === 'created') {
+        det = `<div class="small muted" style="margin-top:4px">未知来源（没有下载标记，前后也没有新进程）——但已记录首次出现时间</div>`;
+      }
+      return `<tr>
+        <td class="mono nowrap">${fmtTime(ev.ts)}</td>
+        <td><span class="tag ${a.cls}">${a.t}</span></td>
+        <td><div class="mono">${ev.old_path ? `<span class="muted">${esc(ev.old_path)}</span> → ` : ''}${esc(ev.path)}</div>${det}
+          ${Object.keys(detail).length ? `<details class="ev-detail"><summary>归因原始证据</summary><pre>${esc(JSON.stringify(detail, null, 2))}</pre></details>` : ''}</td>
+        <td class="right mono nowrap">${ev.size != null ? fmtBytes(ev.size) : '—'}</td></tr>`;
+    }).join('') + `</tbody></table>`;
+  const w = (S.overview && S.overview.watch) || {};
+  const wOn = !!w.running, wEnabled = w.enabled !== false;
+  const wState = wOn ? `<span class="tag b-green">运行中 · PID ${num(w.pid||0)}</span>`
+    : (wEnabled ? `<span class="tag b-amber">未运行</span>` : `<span class="tag b-gray">已关闭</span>`);
+  const wErr = (!wOn && w.error) ? `<div class="small" style="color:var(--red);margin-top:3px">${esc(w.error)}</div>` : '';
+  const badHealth = (w.health || []).filter(h => h && h.state && h.state !== 'ok' && h.state !== 'starting');
+  const healthLine = badHealth.map(h => `${esc(h.root || '')}：${esc(h.error || h.state)}`).join('；') || '部分监听目录状态异常';
+  const engineTxt = w.engine === 'sysmon'
+    ? '归因引擎：Sysmon 精确归因（重启服务后自动启用）'
+    : (w.engine ? '归因引擎：启发式（未检测到可用的 Sysmon；安装后重启服务会自动切换）' : '归因引擎：未启动');
+  const healthWarn = (wOn && (badHealth.length || w.healthy === false))
+    ? `<div class="note-box warn"><b>监听异常：</b>${healthLine}${wErr ? ' ' + esc(wErr) : ''}。读取线程会自动重连；重连或补扫只能恢复之后的状态，缺口期间丢失的事件与进程归因无法补回。</div>`
+    : '';
+  const gapWarn = (wOn && w.gap_count)
+    ? `<div class="small muted" style="margin:-4px 0 10px">历史累计记录 ${num(w.gap_count)} 次事件缺口（缓冲区溢出或目录不可读），最近一次 ${fmtTime(w.last_gap)}。</div>`
+    : '';
+  return `<h2 class="sec">文件动态</h2>
+    <p class="lead">后台记录器看到的每一次动作。<b>确认</b>只来自严格对应的证据（Sysmon 的创建/删除/改创建时间分别对应不同事件类型，普通内容修改不会被它确认）；<b>高</b>是文件带下载标记；<b>推测</b>是动作前后有新进程启动；<b>未知</b>表示只记录了时间和路径、没有进程证据。手动新建的文件同样会记录。</p>
+    <div class="watchbar">
+      <label class="switch" title="实时监听开关"><input type="checkbox" id="watchToggle" ${wOn?'checked':''} ${SNAP?'disabled':''}><span class="slider"></span></label>
+      <div class="txt"><b>实时监听（随面板自动启动 · 默认开启）</b> ${wState}
+        <div class="small muted">不需要记录新建 / 修改 / 删除时可以关掉，只影响之后的记录，已经记下的事件会保留；你的开关选择会被记住，下次启动面板仍按上次的选择。${wOn ? '' : ' 关闭后新文件不再自动记录。'}</div>
+        <div class="small muted" style="margin-top:2px">${engineTxt}</div>${wErr}</div>
+    </div>${healthWarn}${gapWarn}
+    <div class="toolbar">
+      <div class="seg">${seg}</div>
+      <input type="text" id="evQ" placeholder="搜索路径 / 网址 / 来源…" value="${esc(S.filter.evQ)}">
+      <button class="btn" id="evGo">查询</button>
+      <button class="btn" id="evRefresh">刷新</button>
+    </div>${body}`;
+}
+
+/* ============================================================ tab: duplicates */
+const DUP_PER_PAGE = 50;
+function dupQueryParams(){
+  const paged = S.dupView === 'paged';
+  const limit = paged ? DUP_PER_PAGE : (S.dupLimit || 200);
+  const offset = paged ? (Math.max(1, S.dupPage || 1) - 1) * DUP_PER_PAGE : 0;
+  return new URLSearchParams({sort:S.dupSort, order:S.dupOrder, q:S.dupQ||'', limit:String(limit), offset:String(offset)});
+}
+async function loadDups(){
+  S.dups = await getJSON('/api/duplicates?' + dupQueryParams().toString());
+  if (S.dups && S.dups.offline){ S.dups.running = false; }
+  if (S.dupView === 'paged' && S.dups && !S.dups.offline){
+    const pages = Math.max(1, Math.ceil((S.dups.total || 0) / DUP_PER_PAGE));
+    if ((S.dupPage || 1) > pages){
+      S.dupPage = pages;
+      S.dups = await getJSON('/api/duplicates?' + dupQueryParams().toString());
+      if (S.dups && S.dups.offline){ S.dups.running = false; }
+    }
+  }
+}
+function dupPager(total, page, per){
+  const pages = Math.max(1, Math.ceil(total / per));
+  if (pages <= 1) return '';
+  const btn = (p, t, dis) => `<button class="btn small" data-duppage="${p}" ${dis?'disabled':''}>${t}</button>`;
+  const nums = [];
+  const start = Math.max(1, page - 2), end = Math.min(pages, page + 2);
+  if (start > 1){ nums.push(1); if (start > 2) nums.push('…'); }
+  for (let i = start; i <= end; i++) nums.push(i);
+  if (end < pages){ if (end < pages - 1) nums.push('…'); nums.push(pages); }
+  const numHtml = nums.map(n => n === '…' ? `<span class="dots">…</span>` :
+    `<button class="btn small ${n===page?'primary':''}" data-duppage="${n}">${n}</button>`).join('');
+  return `<div class="pager">
+    ${btn(1,'首页', page<=1)}${btn(page-1,'上一页', page<=1)}${numHtml}${btn(page+1,'下一页', page>=pages)}${btn(pages,'末页', page>=pages)}
+    <span class="small muted">第 ${num(page)} / ${num(pages)} 页 · 每页 ${per} 组</span></div>`;
+}
+function dupPhaseText(p){
+  const map = {starting:'准备开始', collect:'枚举文件并统计大小', collect_paths:'收集同大小候选路径',
+    partial_hash:'计算局部指纹（前 128 KB）', full_hash:'整文件哈希确认（BLAKE2b）', done:'完成', error:'出错'};
+  return map[(p||{}).phase] || (p||{}).phase || '处理中';
+}
+function viewDuplicates(){
+  const d = S.dups; if (!d) return '<div class="muted">加载中…</div>';
+  const running = d.running && !SNAP;
+  const prog = d.progress || {};
+  const run = d.run;
+  const minOpts = [['0.1','≥ 100 KB'],['1','≥ 1 MB'],['10','≥ 10 MB'],['100','≥ 100 MB']]
+    .map(([v,t]) => `<option value="${v}" ${String(S.dupMin)===v?'selected':''}>${t}</option>`).join('');
+  let head = `<h2 class="sec">重复文件</h2>
+    <p class="lead">找出内容完全相同的文件，列出每一份所在的路径。流程：先按文件大小分组，只对大小重复的文件算前 128 KB 局部指纹，再用 BLAKE2b 对整文件算哈希确认。默认跳过 0 字节文件和 WinSxS / node_modules / 缓存等忽略目录；NTFS 硬链接（多个路径指向同一份数据，删路径不释放空间）会单独标出且不重复计入可回收空间。只读取文件，不删除任何东西。</p>
+    <div class="toolbar">
+      <span class="small muted">最小文件</span><select id="dupMin" ${running||SNAP?'disabled':''}>${minOpts}</select>
+      <button class="btn primary" id="dupRun" ${running||SNAP?'disabled':''}>${running?'<span class="spin"></span>分析中…':'开始分析重复文件'}</button>
+      <span class="small muted">${run ? '上次完成：'+fmtTime(run.finished)+' · 用时 '+run.duration.toFixed(1)+'s' : ''}</span>
+    </div>`;
+  if (running){
+    const pm = String(prog.extra || '').match(/（(\d+)%）/);
+    const pct = pm ? Math.min(100, parseInt(pm[1], 10)) : 35;
+    head += `<div class="card" style="margin-top:12px"><b><span class="spin"></span>正在分析：${esc(dupPhaseText(prog))}</b>
+      <div class="small muted" style="margin-top:6px">${esc(prog.extra || '读取磁盘中，请稍候…')}</div>
+      <div class="bar" style="margin-top:8px"><i style="width:${pct}%"></i></div>
+      <div class="small muted" style="margin-top:6px">分析在后台进行，可以切到别的标签页；完成后这里会自动刷新结果。</div></div>`;
+    if (!run) return head;
+  }
+  if (d.error && !running) head += `<div class="note-box warn" style="margin-top:12px"><b>上次分析出错：</b>${esc(d.error)}</div>`;
+  if (!run){
+    head += `<div class="empty" style="margin-top:14px"><b>还没有重复文件分析结果</b>点上面的「开始分析重复文件」；全盘扫描通常需要几分钟，主要花在读取候选文件计算哈希。也可以命令行运行 <code class="cmd">py guardian.py dup</code>。</div>`;
+    return head;
+  }
+  const items = d.items || [];
+  const paged = S.dupView === 'paged';
+  const per = DUP_PER_PAGE;
+  const total = d.total || 0;
+  const pages = Math.max(1, Math.ceil(total / per));
+  const page = Math.min(Math.max(1, S.dupPage || 1), pages);
+  const base = paged ? (page - 1) * per : 0;
+  const sortBtn = (k, t) => {
+    const on = S.dupSort === k;
+    const arrow = on ? (S.dupOrder === 'asc' ? ' ↑' : ' ↓') : '';
+    return `<button class="${on?'on':''}" data-dupsort="${k}">${t}${arrow}</button>`;
+  };
+  const dupCard = (g, n, compact) => {
+    const uc = g.unique_count != null ? g.unique_count : g.count;
+    const hard = Math.max(0, g.count - uc);
+    const hlTag = hard > 0
+      ? `<span class="tag b-amber" title="NTFS 硬链接：多个路径指向同一份磁盘数据，删除多余路径不会释放空间">${uc <= 1 ? '全部为硬链接' : `含 ${num(hard)} 个硬链接`}</span>`
+      : '';
+    const wTag = g.wasted > 0
+      ? `<span class="tag b-red">可回收 ${fmtBytes(g.wasted)}</span>`
+      : `<span class="tag b-gray">不额外占空间</span>`;
+    const paths = g.paths || [];
+    const rows = paths.map((p, i) => compact
+      ? `<div class="duppath"><span class="mono small muted">${i+1}</span><span class="mono small">${esc(p)}</span></div>`
+      : `<div class="duppath" ${i>=8?'data-more="1" style="display:none"':''}><span class="mono small muted">${i+1}</span><span class="mono small">${esc(p)}</span></div>`
+    ).join('');
+    const moreBtn = (!compact && paths.length > 8) ? `<button class="btn small" data-dupmore="1">展开其余 ${paths.length-8} 个路径</button>` : '';
+    const toggleBtn = compact ? `<button class="btn small" data-dupexpand="1" data-paths="${paths.length}">展开 ${num(paths.length)} 个路径</button>` : '';
+    return `<div class="card dupg">
+      <div class="duphead">
+        <div class="dupname"><span class="small muted mono">${n}.</span> <b>${esc(g.name)}</b>
+          <span class="tag b-blue">${num(g.count)} 个路径</span>
+          <span class="tag b-gray">单个 ${fmtBytes(g.size)}</span>
+          ${hlTag}${wTag}${toggleBtn}</div>
+        <div class="small muted mono">BLAKE2b ${esc((g.hash||'').slice(0,20))}…</div>
+      </div>
+      <div class="duppaths" ${compact?'style="display:none"':''}>${rows}${moreBtn}
+      </div></div>`;
+  };
+  let list;
+  if (!items.length){
+    list = `<div class="empty"><b>${S.dupQ ? '没有匹配的重复组' : '没有发现重复文件'}</b>${S.dupQ ? '换个关键词试试。' : '当前筛选条件下没有内容完全相同的文件。'}</div>`;
+  } else {
+    list = items.map((g, idx) => dupCard(g, base + idx + 1, paged)).join('');
+  }
+  const hlOnly = d.hardlink_only_groups || 0;
+  const minLabel = run.min_size >= 1048576 ? (run.min_size/1048576).toFixed(run.min_size%1048576?1:0)+' MB' : (run.min_size/1024).toFixed(0)+' KB';
+  const shownTxt = paged
+    ? (total ? `第 ${num(page)} / ${num(pages)} 页 · 本页 ${num(items.length)} / 共 ${num(total)} 组` : '当前没有可显示的组')
+    : `显示 ${num(items.length)} / ${num(total)} 组`;
+  return head + `
+    <div class="grid g4" style="margin-top:12px">
+      <div class="card stat"><div class="k">重复组数</div><div class="v">${num(run.groups)} <span style="font-size:13px;font-weight:400;color:var(--muted)">组</span></div>
+        <div class="s">${S.dupQ ? '当前筛选匹配 '+num(total)+' 组' : (hlOnly ? '其中 '+num(hlOnly)+' 组仅为硬链接（0 可回收）' : '每组至少 2 个内容相同的路径')}</div></div>
+      <div class="card stat"><div class="k">可回收空间（全部）</div><div class="v">${fmtBytes(run.total_wasted)}</div>
+        <div class="s">已扣除硬链接；每组独立数据留 1 份可省</div></div>
+      <div class="card stat"><div class="k">扫描文件</div><div class="v">${num(run.files_scanned)}</div>
+        <div class="s">≥ ${minLabel} · 大小重复候选 ${num(run.candidates)} 个</div></div>
+      <div class="card stat"><div class="k">当前筛选可回收</div><div class="v">${fmtBytes(d.total_wasted)}</div>
+        <div class="s">${shownTxt}</div></div>
+    </div>
+    <div class="toolbar" style="margin-top:14px">
+      <div class="seg"><button class="${paged?'on':''}" data-dupview="paged">分页视图</button><button class="${paged?'':'on'}" data-dupview="group">分组视图</button></div>
+      <div class="seg">${sortBtn('wasted','按浪费空间')}${sortBtn('size','按文件大小')}${sortBtn('name','按文件名')}${sortBtn('count','按份数')}</div>
+      <input type="text" id="dupQ" placeholder="搜索文件名 / 路径…" value="${esc(S.dupQ||'')}">
+      <button class="btn" id="dupSearch">筛选</button>
+    </div>
+    ${list}
+    ${paged ? dupPager(total, page, per) : (items.length < total ? `<div style="text-align:center;margin-top:14px"><button class="btn" id="dupMore">加载更多（已显示 ${num(items.length)} / ${num(total)} 组）</button></div>` : '')}`;
+}
+
+function startDupPolling(){
+  if (SNAP) return;
+  clearInterval(S.dupPolling);
+  S.dupPolling = setInterval(async () => {
+    if (S.tab !== 'dup') return;
+    try {
+      const hadRunning = S.dups && S.dups.running;
+      await loadDups();
+      if (!S.dups.running && hadRunning){
+        clearInterval(S.dupPolling); S.dupPolling = null;
+        toast(S.dups.error ? '重复文件分析出错' : '重复文件分析完成');
+        if (S.tab === 'dup') $('view').innerHTML = viewDuplicates();
+      } else if (S.tab === 'dup' && S.dups.running){
+        $('view').innerHTML = viewDuplicates();
+      }
+    } catch(e){}
+  }, 1500);
+}
+
+/* ============================================================ tab: apps */
+function viewApps(){
+  const d = S.apps; if (!d) return '<div class="muted">加载中…</div>';
+  const store = d.store || [], desktop = d.desktop || [];
+  const storeBody = store.length ? `<table class="tb"><thead><tr><th>商店应用（MSIX）</th><th>发布者</th><th class="right">应用数据</th><th class="right">安装体积</th><th>数据目录（AppData\\Local\\Packages 下）</th></tr></thead><tbody>` +
+    store.map(a => `<tr><td style="min-width:170px"><b>${esc(a.name)}</b><div class="small muted">${esc(a.version||'')}</div></td>
+      <td class="small" style="width:120px">${esc(((a.publisher||'').split(',')[0]||'').replace(/^CN=/,''))}</td>
+      <td class="right mono nowrap" style="font-weight:600">${fmtBytes(a.data_bytes||0)}</td>
+      <td class="right mono nowrap">${fmtBytes(a.install_bytes||0)}</td>
+      <td class="small mono" style="max-width:320px;word-break:break-all">${esc(a.data_path||'—')}</td></tr>`).join('') + `</tbody></table>` :
+    `<div class="empty"><b>没有读取到商店应用</b>扫描时未收集或系统无 MSIX 应用。</div>`;
+  const deskBody = desktop.length ? `<table class="tb"><thead><tr><th>桌面程序</th><th>发布者</th><th>版本</th><th class="nowrap">安装日期</th><th class="right">占用（注册表估算）</th><th>安装位置</th></tr></thead><tbody>` +
+    desktop.map(a => `<tr><td><b>${esc(a.name)}</b></td><td class="small">${esc(a.publisher||'')}</td><td class="mono small">${esc(a.version||'')}</td>
+      <td class="mono small">${esc(a.install_date||'—')}</td><td class="right mono nowrap">${fmtBytes(a.install_bytes||0)}</td>
+      <td class="small mono">${esc(a.install_location||'—')}</td></tr>`).join('') + `</tbody></table>` :
+    `<div class="empty"><b>没有读取到桌面程序</b></div>`;
+  return `<h2 class="sec">应用</h2>
+    <p class="lead">左边告诉你系统里装了什么。商店应用的数据都在 <code class="cmd">%LOCALAPPDATA%\\Packages\\&lt;应用家族名&gt;</code>，对照这张表就知道「空间地图」里那个 Packages 子文件夹属于谁——要清理请在「设置 → 应用」里卸载或重置，而不是手删。</p>
+    <h2 class="sec" style="margin-top:18px">微软商店（Store）应用 · ${store.length} 个</h2>
+    <div style="margin-top:8px">${storeBody}</div>
+    <h2 class="sec" style="margin-top:22px">桌面程序 · ${desktop.length} 个</h2>
+    <div style="margin-top:8px">${deskBody}</div>`;
+}
+
+/* ============================================================ tab: procs */
+async function loadProcs(){ S.procs = await getJSON('/api/processes'); }
+function viewProcs(){
+  const d = S.procs; if (!d) return '<div class="muted">加载中…</div>';
+  if (d.offline) return `<div class="empty"><b>静态报告不含实时进程</b>运行 guardian.py serve 查看当前进程。</div>`;
+  const items = d.items || [];
+  const sus = items.filter(x => x.suspicious);
+  return `<h2 class="sec">进程</h2>
+    <p class="lead">此刻运行的进程（PID、内存、启动时间、可执行文件路径）。标为「可写目录」的表示程序本体放在 Temp / Downloads / AppData\\Roaming 等普通用户可写的位置——正常软件很少这样，值得留意。</p>
+    <div class="toolbar"><button class="btn" id="procRefresh">刷新</button><span class="small muted">共 ${items.length} 个进程 · ${sus.length} 个位于可写目录 · 采样于 ${fmtTime(d.ts)}</span></div>
+    <table class="tb"><thead><tr><th style="width:70px">PID</th><th>进程</th><th class="right">内存</th><th class="nowrap">启动时间</th><th>可执行文件路径</th></tr></thead><tbody>` +
+    items.map(p => `<tr><td class="mono">${p.pid}</td>
+      <td><b>${esc(p.name||'')}</b> ${p.suspicious?'<span class="tag b-amber">可写目录</span>':''}</td>
+      <td class="right mono nowrap">${p.mem_mb ? p.mem_mb.toFixed(1)+' MB' : '—'}</td>
+      <td class="mono nowrap">${p.started ? fmtTime(p.started) : '—'}</td>
+      <td class="mono small">${esc(p.exe||'（无法读取路径）')}</td></tr>`).join('') + `</tbody></table>`;
+}
+
+/* ============================================================ router */
+async function switchTab(tab){
+  S.tab = tab; renderTabs();
+  try { history.replaceState(null, '', '#' + tab); } catch(e){}
+  const v = $('view');
+  try {
+    if (tab === 'overview'){ await refreshOverview(); await viewOverview(); }
+    else if (tab === 'unknown' || tab === 'regen'){
+      if (!S.cleanup){ v.innerHTML = '<div class="muted"><span class="spin"></span>正在分析目录清单…</div>'; S.cleanup = await getJSON('/api/cleanup'); }
+      v.innerHTML = tab === 'unknown' ? viewUnknown() : viewRegen();
+    }
+    else if (tab === 'map'){
+      if (!S.tree.data){ v.innerHTML = '<div class="muted"><span class="spin"></span>加载中…</div>'; await loadTree(S.tree.parent); }
+      v.innerHTML = viewMap();
+    }
+    else if (tab === 'events'){
+      if (!S.events){ v.innerHTML = '<div class="muted"><span class="spin"></span>加载中…</div>'; await loadEvents(); }
+      v.innerHTML = viewEvents();
+    }
+    else if (tab === 'dup'){
+      if (!S.dups){ v.innerHTML = '<div class="muted"><span class="spin"></span>加载中…</div>'; await loadDups(); }
+      v.innerHTML = viewDuplicates();
+      if (S.dups && S.dups.running) startDupPolling();
+    }
+    else if (tab === 'apps'){
+      if (!S.apps){ v.innerHTML = '<div class="muted"><span class="spin"></span>加载中…</div>'; S.apps = await getJSON('/api/apps'); }
+      v.innerHTML = viewApps();
+    }
+    else if (tab === 'procs'){
+      v.innerHTML = '<div class="muted"><span class="spin"></span>读取进程…</div>'; await loadProcs(); v.innerHTML = viewProcs();
+    }
+  } catch (e) {
+    v.innerHTML = `<div class="empty"><b>加载失败</b>${esc(e.message||e)}</div>`;
+  }
+}
+
+function rerenderCurrent(){
+  if (S.tab === 'unknown') $('view').innerHTML = viewUnknown();
+  else if (S.tab === 'regen') $('view').innerHTML = viewRegen();
+  else if (S.tab === 'map') $('view').innerHTML = viewMap();
+}
+
+/* ============================================================ events (delegation) */
+document.addEventListener('click', async (e) => {
+  const t = e.target;
+  const tabBtn = t.closest('[data-tab]');
+  if (tabBtn){ switchTab(tabBtn.dataset.tab); return; }
+
+  if (t.id === 'btnScan' || t.id === 'heroScan'){
+    if (SNAP) return;
+    S.scanning = true; renderStatus();
+    await postJSON('/api/scan', {});
+    toast('已开始后台扫描，完成后自动刷新');
+    startScanPolling(); return;
+  }
+
+  const segBtn = t.closest('[data-filter]');
+  if (segBtn){
+    const [k, v] = segBtn.dataset.filter.split(':');
+    S.filter[k] = v; rerenderCurrent();
+    if (k === 'evAction'){ S.events = null; switchTab('events'); }
+    return;
+  }
+
+  if (t.id === 'dupRun'){
+    if (SNAP || (S.dups && S.dups.running)) return;
+    const minMb = ($('dupMin')||{}).value || '1';
+    S.dupMin = minMb; S.dupLimit = 200; S.dupPage = 1; S.dupSort = S.dupSort || 'wasted';
+    const r = await postJSON('/api/duplicates/run', {min_mb: parseFloat(minMb)});
+    if (r && r.ok){
+      if (!S.dups) S.dups = {running:true, progress:{phase:'starting', extra:'准备开始'}, run:null, items:[], total:0, total_wasted:0};
+      else { S.dups.running = true; S.dups.progress = {phase:'starting', extra:'准备开始'}; }
+      $('view').innerHTML = viewDuplicates();
+      startDupPolling();
+    } else toast((r && (r.error || r.message)) || '启动失败');
+    return;
+  }
+  if (t.id === 'dupSearch'){
+    S.dupQ = ($('dupQ')||{}).value || ''; S.dupLimit = 200; S.dupPage = 1;
+    await loadDups(); $('view').innerHTML = viewDuplicates(); return;
+  }
+  const dupViewBtn = t.closest('[data-dupview]');
+  if (dupViewBtn){
+    S.dupView = dupViewBtn.dataset.dupview === 'group' ? 'group' : 'paged';
+    S.dupPage = 1; S.dupLimit = 200;
+    await loadDups(); $('view').innerHTML = viewDuplicates(); return;
+  }
+  const dupPageBtn = t.closest('[data-duppage]');
+  if (dupPageBtn && !dupPageBtn.disabled){
+    S.dupPage = Math.max(1, parseInt(dupPageBtn.dataset.duppage, 10) || 1);
+    await loadDups(); $('view').innerHTML = viewDuplicates();
+    const tb = document.querySelector('#view .toolbar');
+    if (tb) tb.scrollIntoView({block:'start', behavior:'smooth'});
+    return;
+  }
+  const dsBtn = t.closest('[data-dupsort]');
+  if (dsBtn){
+    const k = dsBtn.dataset.dupsort;
+    if (S.dupSort === k) S.dupOrder = S.dupOrder === 'desc' ? 'asc' : 'desc';
+    else { S.dupSort = k; S.dupOrder = k === 'name' ? 'asc' : 'desc'; }
+    S.dupPage = 1;
+    await loadDups(); $('view').innerHTML = viewDuplicates(); return;
+  }
+  if (t.id === 'dupMore'){
+    S.dupLimit = (S.dupLimit || 200) + 200;
+    await loadDups(); $('view').innerHTML = viewDuplicates(); return;
+  }
+  const dupExpand = t.closest('[data-dupexpand]');
+  if (dupExpand){
+    const card = dupExpand.closest('.dupg');
+    const box = card && card.querySelector('.duppaths');
+    if (box){
+      const show = box.style.display === 'none';
+      box.style.display = show ? '' : 'none';
+      dupExpand.textContent = show ? '收起路径' : `展开 ${num(parseInt(dupExpand.dataset.paths || '0', 10))} 个路径`;
+    }
+    return;
+  }
+  const dupMorePath = t.closest('[data-dupmore]');
+  if (dupMorePath){
+    const box = dupMorePath.closest('.duppaths');
+    if (box) box.querySelectorAll('[data-more]').forEach(el => el.style.display = '');
+    dupMorePath.remove(); return;
+  }
+
+  const decBtn = t.closest('[data-dec]');
+  if (decBtn){
+    const path = decBtn.dataset.path;
+    const verdict = decBtn.dataset.dec;
+    const item = S.items.get(path) || {path};
+    const next = item.decision === verdict ? '' : verdict;   // click again to clear
+    const note = item.note || '';
+    const r = await postJSON('/api/decision', {path, verdict: next, note});
+    if (r && r.ok){
+      item.decision = next; item.note = note;
+      if (S.tree.data && S.tree.data.items){
+        const row = S.tree.data.items.find(x => x.path === path); if (row) row.decision = next;
+      }
+      S.cleanup = null;
+      await switchTab(S.tab);
+      refreshOverview().then(renderStatus).catch(()=>{});
+    }
+    return;
+  }
+
+  const enter = t.closest('[data-enter]');
+  if (enter && !t.closest('button') && !t.closest('input')){
+    S.tree.parent = enter.dataset.enter;
+    await loadTree(S.tree.parent);
+    $('view').innerHTML = viewMap();
+    window.scrollTo({top:0, behavior:'smooth'});
+    return;
+  }
+  const goto = t.closest('[data-goto]');
+  if (goto){
+    S.tree.parent = goto.dataset.goto;
+    await loadTree(S.tree.parent);
+    $('view').innerHTML = viewMap();
+    return;
+  }
+
+  if (t.id === 'evGo'){ S.filter.evQ = ($('evQ')||{}).value || ''; S.events = null; switchTab('events'); return; }
+  if (t.id === 'evRefresh'){ S.events = null; switchTab('events'); return; }
+  if (t.id === 'procRefresh'){ S.procs = null; switchTab('procs'); return; }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  if (e.target.id === 'evQ'){ S.filter.evQ = e.target.value; S.events = null; switchTab('events'); }
+  if (e.target.id === 'dupQ'){ S.dupQ = e.target.value; S.dupLimit = 200; S.dupPage = 1; loadDups().then(() => { if (S.tab === 'dup') $('view').innerHTML = viewDuplicates(); }); }
+});
+
+document.addEventListener('change', async (e) => {
+  if (e.target.id === 'watchToggle'){
+    const want = !!e.target.checked;
+    e.target.disabled = true;
+    const r = await postJSON('/api/watch', {enabled: want});
+    if (r && r.ok){
+      if (S.overview && r.watch) S.overview.watch = r.watch;
+      toast(want ? '实时监听已开启' : '实时监听已关闭，之后的新文件不再记录');
+    } else {
+      if (r && r.watch && S.overview) S.overview.watch = r.watch;
+      toast((r && r.error) || '切换失败');
+    }
+    try { await refreshOverview(); } catch(_){}
+    if (S.tab === 'events'){
+      try { await loadEvents(); } catch(_){}
+      $('view').innerHTML = viewEvents();
+    }
+    return;
+  }
+  if (e.target.id === 'dupMin'){ S.dupMin = e.target.value; return; }
+  const inp = e.target.closest('[data-note]');
+  if (!inp) return;
+  const path = inp.dataset.note;
+  const item = S.items.get(path) || {path};
+  const note = inp.value;
+  let verdict = item.decision;
+  if (!verdict && note.trim()) verdict = 'review';
+  const r = await postJSON('/api/decision', {path, verdict, note});
+  if (r && r.ok){
+    item.note = note; item.decision = verdict;
+    if (S.cleanup){
+      [...(S.cleanup.regen||[]), ...(S.cleanup.unknown||[])].forEach(x => { if (x.path === path){ x.note = note; x.decision = verdict; } });
+    }
+    if (verdict !== (item._prev||'')) { rerenderCurrent(); }
+    toast('备注已保存');
+  }
+});
+
+/* ============================================================ boot */
+(async function boot(){
+  renderTabs();
+  try {
+    await refreshOverview();
+    if (S.overview.scan_running){ S.scanning = true; renderStatus(); startScanPolling(); }
+  } catch(e){}
+  const h = (location.hash || '').replace('#','');
+  switchTab(TABS.some(t => t[0] === h) ? h : 'overview');
+})();
+</script>
+</body>
+</html>
